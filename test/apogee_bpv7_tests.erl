@@ -50,3 +50,31 @@ corrupt_bundle_crc_test() ->
     Corrupted = <<Head/binary, (Byte bxor 16#FF):8, Tail/binary>>,
     Result = apogee_bpv7:decode(Corrupted),
     ?assert(Result =:= {error, primary_block_crc_mismatch} orelse element(1, Result) =:= error).
+
+
+%% Regression: every single-bit flip anywhere in the primary block must be
+%% rejected. Previously flipping the CRC-type field (2 -> 0 or to an unknown
+%% value) or the array header disabled the CRC check, so a corrupted
+%% primary block decoded as {ok, ...}.
+primary_block_every_single_bit_flip_rejected_test_() ->
+    {timeout, 60, fun() ->
+        lists:foreach(fun(CRCType) ->
+            B0 = apogee_bpv7:new_bundle(<<"ipn:1.1">>, <<"ipn:2.1">>, 3600000, <<"Critical Payload">>),
+            Encoded = apogee_bpv7:encode(B0#bpv7_bundle{crc_type = CRCType}),
+            {ok, _, _} = apogee_bpv7:decode(Encoded),
+            {ok, _, AfterPrimary} = apogee_cbor:decode(Encoded),
+            PrimaryBits = (byte_size(Encoded) - byte_size(AfterPrimary)) * 8,
+            Accepted = [Bit || Bit <- lists:seq(0, PrimaryBits - 1),
+                               element(1, apogee_bpv7:decode(flip_bit(Encoded, Bit))) =:= ok],
+            ?assertEqual({CRCType, []}, {CRCType, Accepted})
+        end, [1, 2])
+    end}.
+
+unknown_crc_type_rejected_test() ->
+    B0 = apogee_bpv7:new_bundle(<<"ipn:1.1">>, <<"ipn:2.1">>, 3600000, <<"x">>),
+    Encoded = apogee_bpv7:encode(B0#bpv7_bundle{crc_type = 3}),
+    ?assertEqual({error, {unsupported_crc_type, 3}}, apogee_bpv7:decode(Encoded)).
+
+flip_bit(Bin, Bit) ->
+    <<Pre:Bit/bits, B:1, Post/bits>> = Bin,
+    <<Pre:Bit/bits, (1 - B):1, Post/bits>>.
