@@ -186,9 +186,13 @@ decode(Binary) ->
 
 parse_primary_and_blocks(PrimaryList, RemAfterPrimary) ->
     [Vsn, Flags, CRCType, DstCbor, SrcCbor, RptCbor, [CreationTime, SeqNum], Lifetime | RestPrimary] = PrimaryList,
-    case Vsn =:= ?BPV7_VERSION of
-        true ->
-            %% Verify CRC if present
+    IsFragment = is_integer(Flags) andalso (Flags band ?BPV7_FLAG_IS_FRAGMENT) =/= 0,
+    case {Vsn =:= ?BPV7_VERSION, primary_arity_ok(CRCType, IsFragment, length(RestPrimary))} of
+        {true, {error, _} = ArityErr} ->
+            ArityErr;
+        {true, ok} ->
+            %% Verify CRC if present (arity has been checked, so a CRC-bearing
+            %% block always carries its CRC as the last element)
             CRCValid = case {CRCType, lists:reverse(RestPrimary)} of
                 {?BPV7_CR_NONE, _} -> true;
                 {_, [ExpectedCRC | FieldsRev]} ->
@@ -197,10 +201,8 @@ parse_primary_and_blocks(PrimaryList, RemAfterPrimary) ->
                     EncodedCheck = iolist_to_binary([apogee_cbor:encode(F) || F <- CheckList]),
                     case CRCType of
                         ?BPV7_CR_CRC16 -> apogee_crc:crc16_ccitt(EncodedCheck) =:= ExpectedCRC;
-                        ?BPV7_CR_CRC32 -> apogee_crc:crc32_castagnoli(EncodedCheck) =:= ExpectedCRC;
-                        _ -> true
-                    end;
-                _ -> true
+                        ?BPV7_CR_CRC32 -> apogee_crc:crc32_castagnoli(EncodedCheck) =:= ExpectedCRC
+                    end
             end,
 
             case CRCValid of
@@ -209,8 +211,8 @@ parse_primary_and_blocks(PrimaryList, RemAfterPrimary) ->
                     {ok, SrcEid} = apogee_eid:decode_cbor(SrcCbor),
                     {ok, RptEid} = apogee_eid:decode_cbor(RptCbor),
 
-                    {FragOffset, TotalLen} = case (Flags band ?BPV7_FLAG_IS_FRAGMENT) =/= 0 of
-                        true when length(RestPrimary) >= 2 ->
+                    {FragOffset, TotalLen} = case IsFragment of
+                        true ->
                             [Offset, Tot | _] = RestPrimary,
                             {Offset, Tot};
                         _ ->
@@ -234,8 +236,25 @@ parse_primary_and_blocks(PrimaryList, RemAfterPrimary) ->
                 false ->
                     {error, primary_block_crc_mismatch}
             end;
-        false ->
+        {false, _} ->
             {error, {unsupported_bpv7_version, Vsn}}
+    end.
+
+%% RFC 9171 4.3.1: the primary block has 8 fixed fields, plus fragment offset
+%% and total ADU length when the fragment flag is set, plus a CRC unless the
+%% CRC type is 0. Anything else (including an unknown CRC type) must be
+%% rejected, otherwise a single bit flip in the CRC-type field or the array
+%% header turns integrity checking off.
+primary_arity_ok(CRCType, IsFragment, NumExtra) ->
+    FragFields = case IsFragment of true -> 2; false -> 0 end,
+    case CRCType of
+        ?BPV7_CR_NONE when NumExtra =:= FragFields -> ok;
+        ?BPV7_CR_CRC16 when NumExtra =:= FragFields + 1 -> ok;
+        ?BPV7_CR_CRC32 when NumExtra =:= FragFields + 1 -> ok;
+        ?BPV7_CR_NONE -> {error, invalid_primary_block_length};
+        ?BPV7_CR_CRC16 -> {error, invalid_primary_block_length};
+        ?BPV7_CR_CRC32 -> {error, invalid_primary_block_length};
+        _ -> {error, {unsupported_crc_type, CRCType}}
     end.
 
 decode_canonical_blocks(<<>>, Bundle) ->
