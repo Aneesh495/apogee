@@ -28,3 +28,20 @@ poly_arithmetic_test() ->
     %% (x + 2)(x + 3) = x^2 + (2^3)x + (2*3) in GF(256)
     ?assertEqual(3, length(Prod)),
     ?assertEqual(1, hd(Prod)).
+
+
+%% Regression: the exp/log tables must be built once, not on every lookup.
+%% persistent_term:get/2 evaluates its default eagerly, which used to rebuild
+%% both tables on every mult/2 call and made Reed-Solomon encode time out.
+tables_built_once_test() ->
+    _ = apogee_gf256:mult(3, 7),
+    MFA = {apogee_gf256, build_tables, 0},
+    1 = erlang:trace_pattern(MFA, true, [call_count]),
+    try
+        _ = [apogee_gf256:mult(A, B) || A <- lists:seq(1, 40), B <- lists:seq(1, 40)],
+        _ = [apogee_gf256:inv(A) || A <- lists:seq(1, 255)],
+        {call_count, N} = erlang:trace_info(MFA, call_count),
+        ?assertEqual(0, N)
+    after
+        erlang:trace_pattern(MFA, false, [call_count])
+    end.

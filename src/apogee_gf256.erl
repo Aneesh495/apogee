@@ -107,25 +107,30 @@ poly_mult(P1, P2) ->
     end, Array, lists:zip(lists:seq(0, L1 - 1), P1)),
     array:to_list(NewArray).
 
-%% Exponentiation and Logarithm tables
+%% Exponentiation and Logarithm tables.
+%% Built once and cached in persistent_term. The lookup must not compute a
+%% default eagerly: persistent_term:get/2 evaluates its default argument on
+%% every call, which rebuilt both tables (and re-ran persistent_term:put,
+%% forcing a global GC scan) on every mult/div/inv/pow.
 -spec exp_table() -> binary().
 exp_table() ->
-    persistent_term:get({?MODULE, exp_table}, init_tables()).
+    case persistent_term:get({?MODULE, exp_table}, undefined) of
+        undefined -> element(1, init_tables());
+        Bin -> Bin
+    end.
 
 -spec log_table() -> binary().
 log_table() ->
-    persistent_term:get({?MODULE, log_table}, init_tables_log()).
+    case persistent_term:get({?MODULE, log_table}, undefined) of
+        undefined -> element(2, init_tables());
+        Bin -> Bin
+    end.
 
 init_tables() ->
     {ExpBin, LogBin} = build_tables(),
     persistent_term:put({?MODULE, exp_table}, ExpBin),
     persistent_term:put({?MODULE, log_table}, LogBin),
-    ExpBin.
-
-init_tables_log() ->
-    {_ExpBin, LogBin} = build_tables(),
-    persistent_term:put({?MODULE, log_table}, LogBin),
-    LogBin.
+    {ExpBin, LogBin}.
 
 build_tables() ->
     {ExpList, _FinalVal} = lists:foldl(fun(_I, {Acc, Val}) ->
