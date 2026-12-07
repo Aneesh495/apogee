@@ -7,6 +7,9 @@
  * the Apogee Erlang kernel ingest pipeline.
  */
 
+/* clock_gettime/CLOCK_MONOTONIC are POSIX, hidden by -std=c99 on glibc. */
+#define _POSIX_C_SOURCE 199309L
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
