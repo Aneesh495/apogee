@@ -28,6 +28,10 @@ def generate_walker_delta(
     inclination_deg: float = 53.0
 ) -> List[Dict[str, Any]]:
     """Generates orbital state parameters for Walker-Delta constellation."""
+    if total_sats <= 0 or planes <= 0:
+        raise ValueError("--sats and --planes must be positive")
+    if total_sats % planes:
+        raise ValueError("--sats must be divisible by --planes")
     sats_per_plane = total_sats // planes
     a = EARTH_RADIUS_KM + altitude_km
     n_rad_s = math.sqrt(EARTH_MU / (a ** 3))
@@ -168,7 +172,10 @@ def main():
     parser.add_argument("--out", type=str, default="constellation.svg", help="Output file path")
     args = parser.parse_args()
 
-    sats = generate_walker_delta(args.sats, args.planes, 1, 550.0, 53.0)
+    try:
+        sats = generate_walker_delta(args.sats, args.planes, 1, 550.0, 53.0)
+    except ValueError as exc:
+        parser.error(str(exc))
     print(f"Generated {len(sats)} satellites in {args.planes} planes.")
     
     render_svg_constellation(sats, args.out)
