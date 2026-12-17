@@ -43,6 +43,15 @@ class VisualizerTest(unittest.TestCase):
                 float(bar.attrib["y"]) + float(bar.attrib["height"]) for bar in bars
             ))
 
+    def test_contact_chart_preserves_ampersands_in_station_names(self):
+        label = "SAT-01 to Research & Tracking"
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "schedule.svg"
+            render_svg_gantt([{"from_to": label, "start_s": 10, "end_s": 20}], str(output))
+            chart = ET.parse(output).getroot()
+            labels = [node.text for node in chart.findall("{http://www.w3.org/2000/svg}text")]
+            self.assertIn(label, labels)
+
     def test_even_dimensions_write_parseable_svg(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "orbits.svg"
