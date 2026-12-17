@@ -13,6 +13,7 @@ import json
 import argparse
 import sys
 from typing import List, Dict, Tuple, Any
+from xml.sax.saxutils import escape
 
 EARTH_RADIUS_KM = 6378.137
 EARTH_MU = 398600.4418
@@ -147,7 +148,7 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
     scale_x = 680.0 / max(1.0, time_max)
 
     for i, link in enumerate(links):
-        svg.append(f'<text x="30" y="{y_offset + 14}" fill="#90a4ae" font-family="monospace" font-size="11">{link}</text>')
+        svg.append(f'<text x="30" y="{y_offset + 14}" fill="#90a4ae" font-family="monospace" font-size="11">{escape(link)}</text>')
         # Axis guide
         svg.append(f'<line x1="160" y1="{y_offset + 10}" x2="850" y2="{y_offset + 10}" stroke="#1c2833" stroke-width="1"/>')
         y_offset += row_spacing
