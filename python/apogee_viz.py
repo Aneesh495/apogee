@@ -130,6 +130,10 @@ def render_svg_constellation(sats: List[Dict[str, Any]], out_path: str, width: i
 
 def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int = 900, height: int = 400):
     """Renders Contact Graph Routing (CGR) contact intervals into an SVG Gantt chart."""
+    links = sorted({contact["from_to"] for contact in contacts})
+    first_row, row_spacing, bottom_padding = 110, 35, 30
+    if links:
+        height = max(height, first_row + (len(links) - 1) * row_spacing + bottom_padding)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="{width}" height="{height}" style="background-color: #0b0f19;">',
@@ -138,8 +142,7 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
         f'<line x1="160" y1="80" x2="850" y2="80" stroke="#37474f" stroke-width="1"/>'
     ]
 
-    links = sorted(list({c["from_to"] for c in contacts}))
-    y_offset = 110
+    y_offset = first_row
     time_max = max(c["end_s"] for c in contacts) if contacts else 3600.0
     scale_x = 680.0 / max(1.0, time_max)
 
@@ -147,11 +150,11 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
         svg.append(f'<text x="30" y="{y_offset + 14}" fill="#90a4ae" font-family="monospace" font-size="11">{link}</text>')
         # Axis guide
         svg.append(f'<line x1="160" y1="{y_offset + 10}" x2="850" y2="{y_offset + 10}" stroke="#1c2833" stroke-width="1"/>')
-        y_offset += 35
+        y_offset += row_spacing
 
     for c in contacts:
         link_idx = links.index(c["from_to"])
-        y = 110 + link_idx * 35
+        y = first_row + link_idx * row_spacing
         x = 160 + c["start_s"] * scale_x
         bar_w = max(4.0, (c["end_s"] - c["start_s"]) * scale_x)
         svg.append(
