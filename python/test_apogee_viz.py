@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
+from apogee_viz import render_svg_gantt
+
 SCRIPT = Path(__file__).with_name("apogee_viz.py").resolve()
 
 
@@ -24,6 +26,22 @@ class VisualizerTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                 self.assertIn(message, result.stderr)
                 self.assertFalse(output.exists())
+
+    def test_each_contact_row_fits_the_svg_viewport(self):
+        contacts = [{"from_to": f"Link {i}", "start_s": i, "end_s": i + 10}
+                    for i in range(14)]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "schedule.svg"
+            render_svg_gantt(contacts, str(output))
+            chart = ET.parse(output).getroot()
+            ns = {"svg": "http://www.w3.org/2000/svg"}
+            height = float(chart.attrib["viewBox"].split()[-1])
+            bars = chart.findall("svg:rect", ns)
+            self.assertEqual(len(bars), len(contacts))
+            self.assertEqual(float(chart.attrib["height"]), height)
+            self.assertGreaterEqual(height, max(
+                float(bar.attrib["y"]) + float(bar.attrib["height"]) for bar in bars
+            ))
 
     def test_even_dimensions_write_parseable_svg(self):
         with TemporaryDirectory() as directory:
