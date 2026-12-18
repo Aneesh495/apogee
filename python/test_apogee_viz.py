@@ -52,6 +52,18 @@ class VisualizerTest(unittest.TestCase):
             labels = [node.text for node in chart.findall("{http://www.w3.org/2000/svg}text")]
             self.assertIn(label, labels)
 
+    def test_demo_cannot_overwrite_the_constellation_with_the_schedule(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "cgr_schedule.svg"
+            output.write_text("existing result", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--demo", "--out", str(output)],
+                cwd=directory, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("different output paths", result.stderr)
+            self.assertEqual(output.read_text(encoding="utf-8"), "existing result")
+
     def test_even_dimensions_write_parseable_svg(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "orbits.svg"

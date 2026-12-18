@@ -11,6 +11,7 @@ Zero external dependencies: uses standard library math, json, and svg writing.
 import math
 import json
 import argparse
+from pathlib import Path
 import sys
 from typing import List, Dict, Tuple, Any
 from xml.sax.saxutils import escape
@@ -175,6 +176,14 @@ def main():
     parser.add_argument("--planes", type=int, default=3, help="Orbital planes (default: 3)")
     parser.add_argument("--out", type=str, default="constellation.svg", help="Output file path")
     args = parser.parse_args()
+    gantt_out = "cgr_schedule.svg"
+    if args.demo:
+        constellation, schedule = Path(args.out), Path(gantt_out)
+        same_path = constellation.resolve() == schedule.resolve()
+        if not same_path and constellation.exists() and schedule.exists():
+            same_path = constellation.samefile(schedule)
+        if same_path:
+            parser.error("--out and the demo schedule require different output paths")
 
     try:
         sats = generate_walker_delta(args.sats, args.planes, 1, 550.0, 53.0)
@@ -192,7 +201,6 @@ def main():
             {"from_to": "SAT-02 -> KRU-Kourou", "start_s": 500, "end_s": 1100},
             {"from_to": "SAT-01 -> SAT-02 (ISL)", "start_s": 0, "end_s": 3600}
         ]
-        gantt_out = "cgr_schedule.svg"
         render_svg_gantt(demo_contacts, gantt_out)
         print(f"Wrote CGR schedule Gantt chart to {gantt_out}")
 
