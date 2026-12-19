@@ -43,6 +43,22 @@ class VisualizerTest(unittest.TestCase):
                 float(bar.attrib["y"]) + float(bar.attrib["height"]) for bar in bars
             ))
 
+    def test_contact_chart_fits_a_narrow_custom_width(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "schedule.svg"
+            contacts = [{"from_to": "Link", "start_s": 0, "end_s": 100},
+                        {"from_to": "Link", "start_s": 99.9, "end_s": 100}]
+            render_svg_gantt(contacts, str(output), width=480)
+            chart = ET.parse(output).getroot()
+            ns = {"svg": "http://www.w3.org/2000/svg"}
+            width = float(chart.attrib["viewBox"].split()[2])
+            self.assertEqual(width, 480)
+            axis_end = float(chart.find("svg:line", ns).attrib["x2"])
+            self.assertLess(axis_end, width)
+            for bar in chart.findall("svg:rect", ns):
+                self.assertLessEqual(float(bar.attrib["x"]) + float(bar.attrib["width"]),
+                                     axis_end + 0.1)
+
     def test_contact_chart_preserves_ampersands_in_station_names(self):
         label = "SAT-01 to Research & Tracking"
         with TemporaryDirectory() as directory:
