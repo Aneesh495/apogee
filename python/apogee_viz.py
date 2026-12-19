@@ -134,6 +134,10 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
     """Renders Contact Graph Routing (CGR) contact intervals into an SVG Gantt chart."""
     links = sorted({contact["from_to"] for contact in contacts})
     first_row, row_spacing, bottom_padding = 110, 35, 30
+    if width <= 0:
+        raise ValueError("Chart width must be positive")
+    plot_left = min(160.0, width / 3)
+    plot_right = width - min(60.0, width / 8)
     if links:
         height = max(height, first_row + (len(links) - 1) * row_spacing + bottom_padding)
     svg = [
@@ -141,24 +145,25 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
         f'width="{width}" height="{height}" style="background-color: #0b0f19;">',
         f'<text x="30" y="40" fill="#e0e6ed" font-family="monospace" font-size="16" font-weight="bold">'
         f'APOGEE :: CONTACT GRAPH ROUTING (CGR) SCHEDULE</text>',
-        f'<line x1="160" y1="80" x2="850" y2="80" stroke="#37474f" stroke-width="1"/>'
+        f'<line x1="{plot_left:.1f}" y1="80" x2="{plot_right:.1f}" y2="80" stroke="#37474f" stroke-width="1"/>'
     ]
 
     y_offset = first_row
     time_max = max(c["end_s"] for c in contacts) if contacts else 3600.0
-    scale_x = 680.0 / max(1.0, time_max)
+    scale_x = (plot_right - plot_left) / max(1.0, time_max)
 
     for i, link in enumerate(links):
         svg.append(f'<text x="30" y="{y_offset + 14}" fill="#90a4ae" font-family="monospace" font-size="11">{escape(link)}</text>')
         # Axis guide
-        svg.append(f'<line x1="160" y1="{y_offset + 10}" x2="850" y2="{y_offset + 10}" stroke="#1c2833" stroke-width="1"/>')
+        svg.append(f'<line x1="{plot_left:.1f}" y1="{y_offset + 10}" x2="{plot_right:.1f}" y2="{y_offset + 10}" stroke="#1c2833" stroke-width="1"/>')
         y_offset += row_spacing
 
     for c in contacts:
         link_idx = links.index(c["from_to"])
         y = first_row + link_idx * row_spacing
-        x = 160 + c["start_s"] * scale_x
+        x = plot_left + c["start_s"] * scale_x
         bar_w = max(4.0, (c["end_s"] - c["start_s"]) * scale_x)
+        bar_w = max(0.0, min(bar_w, plot_right - x))
         svg.append(
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="18" rx="3" '
             f'fill="#00b4d8" fill-opacity="0.8" stroke="#90e0ef" stroke-width="1"/>'
