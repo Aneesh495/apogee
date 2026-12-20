@@ -27,6 +27,16 @@ class VisualizerTest(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertFalse(output.exists())
 
+    def test_nonpositive_schedule_height_cannot_overwrite_existing_svg(self):
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / "schedule.svg"
+            target.write_text("previous svg", encoding="utf-8")
+            for height in (0, -10):
+                with self.subTest(height=height):
+                    with self.assertRaisesRegex(ValueError, "height must be positive"):
+                        render_svg_gantt([], target, height=height)
+                    self.assertEqual(target.read_text(encoding="utf-8"), "previous svg")
+
     def test_each_contact_row_fits_the_svg_viewport(self):
         contacts = [{"from_to": f"Link {i}", "start_s": i, "end_s": i + 10}
                     for i in range(14)]
