@@ -136,6 +136,8 @@ def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int =
     first_row, row_spacing, bottom_padding = 110, 35, 30
     if width <= 0:
         raise ValueError("Chart width must be positive")
+    if height <= 0:
+        raise ValueError("Chart height must be positive")
     plot_left = min(160.0, width / 3)
     plot_right = width - min(60.0, width / 8)
     if links:
