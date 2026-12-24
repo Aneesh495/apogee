@@ -132,6 +132,12 @@ def render_svg_constellation(sats: List[Dict[str, Any]], out_path: str, width: i
 
 def render_svg_gantt(contacts: List[Dict[str, Any]], out_path: str, width: int = 900, height: int = 400):
     """Renders Contact Graph Routing (CGR) contact intervals into an SVG Gantt chart."""
+    for contact in contacts:
+        start, end = contact["start_s"], contact["end_s"]
+        if (type(start) not in (int, float) or type(end) not in (int, float)
+                or not math.isfinite(start) or not math.isfinite(end)
+                or start < 0 or end <= start):
+            raise ValueError("contact interval must have finite nonnegative start and later end")
     links = sorted({contact["from_to"] for contact in contacts})
     first_row, row_spacing, bottom_padding = 110, 35, 30
     if width <= 0:

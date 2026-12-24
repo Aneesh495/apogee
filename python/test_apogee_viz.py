@@ -69,6 +69,17 @@ class VisualizerTest(unittest.TestCase):
                 self.assertLessEqual(float(bar.attrib["x"]) + float(bar.attrib["width"]),
                                      axis_end + 0.1)
 
+    def test_invalid_contact_intervals_cannot_replace_a_chart(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "schedule.svg"
+            output.write_text("previous chart")
+            for start,end in ((-1,10),(10,5),(1,1),(float("nan"),4),
+                              (0,float("inf")),(True,2)):
+                with self.subTest(start=start,end=end):
+                    with self.assertRaisesRegex(ValueError,"contact interval"):
+                        render_svg_gantt([{"from_to":"Synthetic","start_s":start,"end_s":end}],output)
+                    self.assertEqual(output.read_text(),"previous chart")
+
     def test_contact_chart_preserves_ampersands_in_station_names(self):
         label = "SAT-01 to Research & Tracking"
         with TemporaryDirectory() as directory:
